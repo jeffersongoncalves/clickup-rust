@@ -26,7 +26,7 @@ scoop install clickup-rust
 **Cargo**
 
 ```console
-cargo install clickup-rust
+cargo install jeffersongoncalves-clickup-rust
 ```
 
 **Release binaries**: download the archive for your platform from [Releases](https://github.com/jeffersongoncalves/clickup-rust/releases) (Windows, macOS and Linux, x64 and arm64) and put `clickup` on your `PATH`. `clickup self-update` keeps it current.
