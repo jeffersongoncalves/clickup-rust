@@ -16,7 +16,7 @@ name = "clickup"
 path = "src/main.rs"
 
 [dependencies]
-jiff = "0.2"
+jiff = "1.1"
 clap = { version = "4.6", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
@@ -26,7 +26,7 @@ terminal_size = "0.4"
 rpassword = "7"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+windows-sys = { version = "0.101", features = ["Win32_System_Console"] }
 
 [dev-dependencies]
 mockito = "1.7"
