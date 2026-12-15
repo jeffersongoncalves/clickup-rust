@@ -241,7 +241,7 @@ fn date_to_ms_in(date: &str, tz: &TimeZone) -> Result<i64, String> {
     let invalid = || format!("Invalid date \"{date}\". Use YYYY-MM-DD.");
     let day: Date = date.parse().map_err(|_| invalid())?;
     day.at(DUE_HOUR, 0, 0, 0)
-        .to_zoned(tz.clone())
+        .to_zoned_datetime(tz.clone())
         .map(|z| z.timestamp().as_millisecond())
         .map_err(|_| invalid())
 }
@@ -259,7 +259,10 @@ fn ms_to_date_in(value: Option<&Value>, tz: &TimeZone) -> String {
         _ => None,
     };
     ms.and_then(|ms| Timestamp::from_millisecond(ms).ok())
-        .map_or_else(|| "-".into(), |t| t.to_zoned(tz.clone()).date().to_string())
+        .map_or_else(
+            || "-".into(),
+            |t| t.to_zoned_datetime(tz.clone()).date().to_string(),
+        )
 }
 
 #[cfg(test)]
