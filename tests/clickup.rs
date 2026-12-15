@@ -30,6 +30,7 @@ fn run(
         .env("HOME", home)
         .env("CLICKUP_API_URL", server.url())
         .env("COLUMNS", "100")
+        .env("TZ", "UTC")
         .env("BROWSER", "clickup-rust-test-no-browser")
         .env_remove("CLICKUP_TOKEN")
         .env_remove("CLICKUP_WORKSPACE")
@@ -186,7 +187,7 @@ fn creates_and_updates_tasks() {
             "markdown_content": "From **stdin**",
             "priority": 1,
             "assignees": [42],
-            "due_date": 1_797_206_400_000_i64
+            "due_date": 1_797_220_800_000_i64
         })))
         .with_body(json!({"id": "86new", "url": "https://app.clickup.com/t/86new"}).to_string())
         .create();

@@ -1,6 +1,7 @@
 //! ClickUp REST client (API v2 for the hierarchy, tasks and comments, v3 for
 //! Docs), the stored credentials, and date helpers.
 
+use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
 
@@ -228,70 +229,37 @@ pub fn is_custom_id(id: &str) -> bool {
 
 // --- Dates --------------------------------------------------------------------
 
-/// Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm).
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let mp = (m + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
-}
+/// ClickUp stores a date-only due date as 04:00 in the user's time zone.
+const DUE_HOUR: i8 = 4;
 
-fn civil_from_days(z: i64) -> (i64, i64, i64) {
-    let z = z + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (
-        if m <= 2 {
-            yoe + era * 400 + 1
-        } else {
-            yoe + era * 400
-        },
-        m,
-        d,
-    )
-}
-
-/// `YYYY-MM-DD` (UTC midnight) to Unix milliseconds, as ClickUp dates are.
+/// `YYYY-MM-DD` to Unix milliseconds, at 04:00 local time like the ClickUp app.
 pub fn date_to_ms(date: &str) -> Result<i64, String> {
-    let invalid = || format!("Invalid date \"{date}\". Use YYYY-MM-DD.");
-    let parts: Vec<&str> = date.split('-').collect();
-    let [y, m, d] = parts.as_slice() else {
-        return Err(invalid());
-    };
-    let (y, m, d): (i64, i64, i64) = (
-        y.parse().map_err(|_| invalid())?,
-        m.parse().map_err(|_| invalid())?,
-        d.parse().map_err(|_| invalid())?,
-    );
-    if y.to_string().len() != 4 || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
-        return Err(invalid());
-    }
-    Ok(days_from_civil(y, m, d) * 86_400_000)
+    date_to_ms_in(date, &TimeZone::system())
 }
 
-/// Unix milliseconds (number or numeric string) to `YYYY-MM-DD`, "-" when
-/// missing.
+fn date_to_ms_in(date: &str, tz: &TimeZone) -> Result<i64, String> {
+    let invalid = || format!("Invalid date \"{date}\". Use YYYY-MM-DD.");
+    let day: Date = date.parse().map_err(|_| invalid())?;
+    day.at(DUE_HOUR, 0, 0, 0)
+        .to_zoned(tz.clone())
+        .map(|z| z.timestamp().as_millisecond())
+        .map_err(|_| invalid())
+}
+
+/// Unix milliseconds (number or numeric string) to a local `YYYY-MM-DD`, "-"
+/// when missing.
 pub fn ms_to_date(value: Option<&Value>) -> String {
+    ms_to_date_in(value, &TimeZone::system())
+}
+
+fn ms_to_date_in(value: Option<&Value>, tz: &TimeZone) -> String {
     let ms = match value {
         Some(Value::String(s)) => s.parse::<i64>().ok(),
         Some(Value::Number(n)) => n.as_i64(),
         _ => None,
     };
-    ms.map_or_else(
-        || "-".into(),
-        |ms| {
-            let (y, m, d) = civil_from_days(ms.div_euclid(86_400_000));
-            format!("{y:04}-{m:02}-{d:02}")
-        },
-    )
+    ms.and_then(|ms| Timestamp::from_millisecond(ms).ok())
+        .map_or_else(|| "-".into(), |t| t.to_zoned(tz.clone()).date().to_string())
 }
 
 #[cfg(test)]
@@ -300,10 +268,22 @@ mod tests {
 
     #[test]
     fn converts_dates_both_ways() {
-        assert_eq!(date_to_ms("1970-01-01"), Ok(0));
-        assert_eq!(date_to_ms("2026-12-14"), Ok(1_797_206_400_000));
-        assert_eq!(ms_to_date(Some(&json!("1797206400000"))), "2026-12-14");
-        assert_eq!(ms_to_date(Some(&json!(951_782_400_000_i64))), "2000-02-29");
+        let sp = TimeZone::get("America/Sao_Paulo").unwrap();
+        // ClickUp's own value for a 2026-12-13 due date set in São Paulo.
+        assert_eq!(date_to_ms_in("2026-12-13", &sp), Ok(1_797_145_200_000));
+        assert_eq!(
+            ms_to_date_in(Some(&json!("1797145200000")), &sp),
+            "2026-12-13"
+        );
+        // 2026-12-15 00:05 UTC is still the 14th in São Paulo.
+        assert_eq!(
+            ms_to_date_in(Some(&json!(1_797_293_143_678_i64)), &sp),
+            "2026-12-14"
+        );
+        assert_eq!(
+            ms_to_date_in(Some(&json!(1_797_293_143_678_i64)), &TimeZone::UTC),
+            "2026-12-15"
+        );
         assert_eq!(ms_to_date(Some(&Value::Null)), "-");
         assert!(date_to_ms("14/12/2026").is_err());
         assert!(date_to_ms("2026-13-01").is_err());
