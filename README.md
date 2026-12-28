@@ -52,7 +52,7 @@ Environment variables win over the file, handy in CI or for agents:
 
 ## Usage
 
-Task commands take the task id (`86b0x1y2z`) or its custom id (`DEV-123`). Text for descriptions, comments and pages is markdown, from `--content "..."`, `--file notes.md`, or stdin with `--content -`.
+Task commands take the task id (`86b0x1y2z`) or its custom id (`DEV-123`). Text for descriptions and pages is markdown, for comments [plain text](#comments), from `--content "..."`, `--file notes.md`, or stdin with `--content -`.
 
 ### Hierarchy
 
@@ -84,12 +84,19 @@ clickup task:create --list <list-id> --name "Write tests" --parent DEV-7
 clickup task:update DEV-7 --status done --assign 123 --unassign me
 clickup task:update DEV-7 --file description.md
 clickup task:delete DEV-7
-
-clickup comments DEV-7
-clickup comment DEV-7 "Deployed to staging" --notify
 ```
 
 Priorities: `urgent`, `high`, `normal`, `low` (or `1`-`4`). Dates: `YYYY-MM-DD`. `--assignee`/`--assign`/`--unassign` take a user id or `me`.
+
+### Comments
+
+```console
+clickup comments DEV-7               # each one with its #id
+clickup comment DEV-7 "Deployed to staging" --notify
+clickup comment:edit <comment-id> "Deployed to production"
+```
+
+Comments are **plain text**: they go in ClickUp's `comment_text` field, which does not render markdown, so `**bold**` or `# Title` shows up with the symbols. For formatted text, use the task description or a Doc. `comment:edit` replaces the whole text.
 
 ### Docs
 

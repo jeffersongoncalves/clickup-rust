@@ -163,7 +163,7 @@ fn shows_a_task_by_custom_id_with_comments() {
         .mock("GET", "/v2/task/DEV-7/comment")
         .match_query(Matcher::UrlEncoded("custom_task_ids".into(), "true".into()))
         .with_body(
-            json!({"comments": [{"comment_text": "Looks good", "user": {"username": "ana"}, "date": "1797206400000"}]})
+            json!({"comments": [{"id": "458", "comment_text": "Looks good", "user": {"username": "ana"}, "date": "1797206400000"}]})
                 .to_string(),
         )
         .create();
@@ -172,7 +172,7 @@ fn shows_a_task_by_custom_id_with_comments() {
     assert!(out.contains("| List      | Backlog"), "{out}");
     assert!(out.contains("## Steps\n\n- open the app"), "{out}");
     assert!(out.contains("| 86sub | Write test"), "{out}");
-    assert!(out.contains("ana 2026-12-14"), "{out}");
+    assert!(out.contains("ana 2026-12-14 #458"), "{out}");
     assert!(out.contains("  Looks good"), "{out}");
 }
 
@@ -261,6 +261,34 @@ fn comments_from_an_argument() {
     let (code, out) = clickup(&server, &["comment", "86abc", "Shipped", "--notify"]);
     comment.assert();
     assert_eq!(code, 0, "{out}");
+}
+
+#[test]
+fn edits_a_comment() {
+    let mut server = Server::new();
+    let edit = server
+        .mock("PUT", "/v2/comment/458")
+        .match_body(Matcher::Json(json!({"comment_text": "Shipped in 1.2"})))
+        .with_body("{}")
+        .expect(2)
+        .create();
+    let (code, out) = clickup(&server, &["comment:edit", "458", "Shipped in 1.2"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("Comment 458 updated."), "{out}");
+
+    let (code, out) = run(
+        &server,
+        &home("edit"),
+        Some("pk_test"),
+        &["comment:edit", "458", "-"],
+        "Shipped in 1.2",
+    );
+    assert_eq!(code, 0, "{out}");
+    edit.assert();
+
+    let (code, out) = clickup(&server, &["comment:edit", "458"]);
+    assert_eq!(code, 1);
+    assert!(out.contains("The comment is empty."), "{out}");
 }
 
 #[test]
