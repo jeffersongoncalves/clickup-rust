@@ -54,7 +54,7 @@ struct Content {
 #[derive(clap::Args)]
 struct CommentText {
     /// Comment text, plain, not markdown ("-" reads stdin)
-    #[arg(allow_hyphen_values = true)]
+    #[arg(allow_hyphen_values = true, conflicts_with_all = ["content", "file"])]
     text: Option<String>,
     /// Plain text ("-" reads stdin)
     #[arg(long, allow_hyphen_values = true)]

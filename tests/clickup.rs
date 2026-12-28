@@ -270,7 +270,7 @@ fn edits_a_comment() {
         .mock("PUT", "/v2/comment/458")
         .match_body(Matcher::Json(json!({"comment_text": "Shipped in 1.2"})))
         .with_body("{}")
-        .expect(2)
+        .expect(3)
         .create();
     let (code, out) = clickup(&server, &["comment:edit", "458", "Shipped in 1.2"]);
     assert_eq!(code, 0, "{out}");
@@ -284,6 +284,21 @@ fn edits_a_comment() {
         "Shipped in 1.2",
     );
     assert_eq!(code, 0, "{out}");
+
+    let file = home("edit-file").join("notes.txt");
+    std::fs::write(&file, "Shipped in 1.2").unwrap();
+    let file = file.to_str().unwrap();
+    let (code, out) = clickup(&server, &["comment:edit", "458", "--file", file]);
+    assert_eq!(code, 0, "{out}");
+
+    // Two sources: rejected before anything is sent.
+    for (flag, value) in [("--file", file), ("--content", "Shipped in 1.2")] {
+        let (code, _) = clickup(
+            &server,
+            &["comment:edit", "458", "Shipped in 1.2", flag, value],
+        );
+        assert_eq!(code, 1, "{flag}");
+    }
     edit.assert();
 
     let (code, out) = clickup(&server, &["comment:edit", "458"]);
