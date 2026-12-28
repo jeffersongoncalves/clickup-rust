@@ -37,7 +37,7 @@ struct Cli {
     no_ansi: bool,
 }
 
-/// Text for a task description, comment or Doc page: `--content`, a file, or
+/// Text for a task description or Doc page: `--content`, a file, or
 /// stdin (`--content -` or `--file -`).
 #[derive(clap::Args, Default)]
 struct Content {
@@ -47,6 +47,41 @@ struct Content {
     /// Read the markdown from a file ("-" reads stdin)
     #[arg(long)]
     file: Option<PathBuf>,
+}
+
+// Same sources as `Content` plus a positional, but plain text: ClickUp does
+// not render markdown in `comment_text`.
+#[derive(clap::Args)]
+struct CommentText {
+    /// Comment text, plain, not markdown ("-" reads stdin)
+    #[arg(allow_hyphen_values = true, conflicts_with_all = ["content", "file"])]
+    text: Option<String>,
+    /// Plain text ("-" reads stdin)
+    #[arg(long, allow_hyphen_values = true)]
+    content: Option<String>,
+    /// Read the plain text from a file ("-" reads stdin)
+    #[arg(long)]
+    file: Option<PathBuf>,
+}
+
+impl CommentText {
+    fn read(self) -> Result<String, String> {
+        let content = match self.text {
+            Some(text) => Content {
+                content: Some(text),
+                file: None,
+            },
+            None => Content {
+                content: self.content,
+                file: self.file,
+            },
+        };
+        let text = read_content(content)?.unwrap_or_default();
+        if text.trim().is_empty() {
+            return Err("The comment is empty.".into());
+        }
+        Ok(text)
+    }
 }
 
 #[derive(Subcommand)]
@@ -183,19 +218,24 @@ enum Command {
     /// Delete a task
     #[command(name = "task:delete")]
     TaskDelete { id: String },
-    /// List the comments of a task
+    /// List the comments of a task, with their ids
     Comments { task: String },
-    /// Comment on a task
+    /// Comment on a task (plain text: markdown is not rendered)
     Comment {
         task: String,
-        /// Comment text (or use --content/--file)
-        #[arg(allow_hyphen_values = true)]
-        text: Option<String>,
         #[command(flatten)]
-        body: Content,
+        body: CommentText,
         /// Notify everyone watching the task
         #[arg(long)]
         notify: bool,
+    },
+    /// Replace the text of a comment (plain text: markdown is not rendered)
+    #[command(name = "comment:edit")]
+    CommentEdit {
+        /// Comment id, as shown by `comments`
+        id: String,
+        #[command(flatten)]
+        body: CommentText,
     },
     /// List the Docs of the workspace
     Docs {
@@ -681,24 +721,8 @@ fn run(ctx: &Ctx, command: Command) -> Outcome {
             print_comments(out, &comments);
             Ok(true)
         }
-        Command::Comment {
-            task,
-            text,
-            body,
-            notify,
-        } => {
-            let text = match text {
-                Some(text) if text != "-" => text,
-                Some(_) => read_content(Content {
-                    content: Some("-".into()),
-                    file: None,
-                })?
-                .unwrap_or_default(),
-                None => read_content(body)?.unwrap_or_default(),
-            };
-            if text.trim().is_empty() {
-                return Err("The comment is empty.".into());
-            }
+        Command::Comment { task, body, notify } => {
+            let text = body.read()?;
             let client = ctx.client()?;
             let comment = client.post(
                 &format!("/v2/task/{task}/comment"),
@@ -709,6 +733,21 @@ fn run(ctx: &Ctx, command: Command) -> Outcome {
                 return Ok(true);
             }
             out.info(&format!("Comment added to <comment>{task}</comment>."));
+            Ok(true)
+        }
+        Command::CommentEdit { id, body } => {
+            let text = body.read()?;
+            let client = ctx.client()?;
+            // Only the text, so the assignee and resolved state are not overwritten.
+            let comment = client.put(
+                &format!("/v2/comment/{id}"),
+                &[],
+                &json!({"comment_text": text}),
+            )?;
+            if ctx.raw(&comment) {
+                return Ok(true);
+            }
+            out.info(&format!("Comment <comment>{id}</comment> updated."));
             Ok(true)
         }
         Command::Docs {
@@ -1033,9 +1072,10 @@ fn print_comments(out: &Out, comments: &Value) {
     out.line("\n  <fg=green>Comments</> <fg=gray>(newest first)</>");
     for comment in comments {
         out.line(&format!(
-            "\n  <fg=white;options=bold>{}</> <fg=gray>{}</>",
+            "\n  <fg=white;options=bold>{}</> <fg=gray>{} #{}</>",
             s(&comment["user"], "username"),
-            ms_to_date(comment.get("date"))
+            ms_to_date(comment.get("date")),
+            s(comment, "id")
         ));
         for line in comment["comment_text"]
             .as_str()
