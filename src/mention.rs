@@ -32,8 +32,8 @@ fn candidates(text: &str) -> Vec<Candidate<'_>> {
             let len = rest
                 .find(|c: char| !(c.is_alphanumeric() || "._-+@".contains(c)))
                 .unwrap_or(rest.len());
-            // Punctuation closing a sentence is not part of the name.
-            let name = rest[..len].trim_end_matches(['.', '_', '-', '+', '@']);
+            // A period closing the sentence is not part of the name.
+            let name = rest[..len].trim_end_matches('.');
             (name, start + name.len())
         };
         if !name.trim().is_empty() {
@@ -129,8 +129,8 @@ mod tests {
     #[test]
     fn finds_mentions() {
         assert_eq!(
-            names("@ana, @João. (@bob@example.com) @[Ana Silva]!"),
-            ["ana", "João", "bob@example.com", "Ana Silva"]
+            names("@ana, @ana_ @João. (@bob@example.com) @[Ana Silva]!"),
+            ["ana", "ana_", "João", "bob@example.com", "Ana Silva"]
         );
         for text in [
             "mail ana@example.com",
