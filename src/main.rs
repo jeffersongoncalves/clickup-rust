@@ -1,4 +1,5 @@
 mod clickup;
+mod mention;
 mod out;
 mod prompt;
 
@@ -220,7 +221,7 @@ enum Command {
     TaskDelete { id: String },
     /// List the comments of a task, with their ids
     Comments { task: String },
-    /// Comment on a task (plain text: markdown is not rendered)
+    /// Comment on a task (plain text plus @username, @email or @[Full Name] mentions)
     Comment {
         task: String,
         #[command(flatten)]
@@ -229,7 +230,7 @@ enum Command {
         #[arg(long)]
         notify: bool,
     },
-    /// Replace the text of a comment (plain text: markdown is not rendered)
+    /// Replace the text of a comment (plain text plus mentions, as in `comment`)
     #[command(name = "comment:edit")]
     CommentEdit {
         /// Comment id, as shown by `comments`
@@ -724,10 +725,12 @@ fn run(ctx: &Ctx, command: Command) -> Outcome {
         Command::Comment { task, body, notify } => {
             let text = body.read()?;
             let client = ctx.client()?;
+            let mut body = comment_body(ctx, &client, &text)?;
+            body.insert("notify_all".into(), json!(notify));
             let comment = client.post(
                 &format!("/v2/task/{task}/comment"),
                 &client.task_query(&task)?,
-                &json!({"comment_text": text, "notify_all": notify}),
+                &Value::Object(body),
             )?;
             if ctx.raw(&comment) {
                 return Ok(true);
@@ -739,11 +742,8 @@ fn run(ctx: &Ctx, command: Command) -> Outcome {
             let text = body.read()?;
             let client = ctx.client()?;
             // Only the text, so the assignee and resolved state are not overwritten.
-            let comment = client.put(
-                &format!("/v2/comment/{id}"),
-                &[],
-                &json!({"comment_text": text}),
-            )?;
+            let body = comment_body(ctx, &client, &text)?;
+            let comment = client.put(&format!("/v2/comment/{id}"), &[], &Value::Object(body))?;
             if ctx.raw(&comment) {
                 return Ok(true);
             }
@@ -1061,6 +1061,36 @@ fn show_task(out: &Out, task: &Value) {
             &rows,
         );
     }
+}
+
+/// `comment_text` for plain text, or the `comment` array when it mentions a
+/// workspace member.
+fn comment_body(ctx: &Ctx, client: &Client, text: &str) -> Result<Map<String, Value>, String> {
+    let mut body = Map::new();
+    if mention::has_candidates(text) {
+        let teams = client.get("/v2/team", &[])?;
+        let users: Vec<&Value> = items(&teams, "teams")
+            .iter()
+            .filter(|t| client.workspace.as_ref().is_none_or(|w| s(t, "id") == *w))
+            .flat_map(|t| items(t, "members"))
+            .map(|m| &m["user"])
+            .collect();
+        let resolved = mention::resolve(text, &users)?;
+        for name in resolved.unknown {
+            let warning = format!("No member matches \"@{name}\", sent as plain text.");
+            if ctx.json {
+                eprintln!("{warning}");
+            } else {
+                ctx.out.warn(&warning);
+            }
+        }
+        if let Some(segments) = resolved.segments {
+            body.insert("comment".into(), Value::Array(segments));
+            return Ok(body);
+        }
+    }
+    body.insert("comment_text".into(), json!(text));
+    Ok(body)
 }
 
 fn print_comments(out: &Out, comments: &Value) {
