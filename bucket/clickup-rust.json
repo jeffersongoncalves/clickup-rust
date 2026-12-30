@@ -1,16 +1,16 @@
 {
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "ClickUp from the terminal: read and update tasks, comments, and write Docs.",
   "homepage": "https://github.com/jeffersongoncalves/clickup-rust",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/jeffersongoncalves/clickup-rust/releases/download/0.1.5/clickup-rust-0.1.5-x86_64-pc-windows-msvc.zip",
-      "hash": "802658842601d740c19087f4800c2b4c8f845ce21e80a6b1c525dd6c9913a9bd"
+      "url": "https://github.com/jeffersongoncalves/clickup-rust/releases/download/0.1.6/clickup-rust-0.1.6-x86_64-pc-windows-msvc.zip",
+      "hash": "5f9295ced0838fe3b25388b215898df6ecefc33391a8962afd59dc291eeb78a8"
     },
     "arm64": {
-      "url": "https://github.com/jeffersongoncalves/clickup-rust/releases/download/0.1.5/clickup-rust-0.1.5-aarch64-pc-windows-msvc.zip",
-      "hash": "e0f72d13db2b164aa2e2530f9b2ab2f3ba3f86bf920c104fcc587c573e5ace95"
+      "url": "https://github.com/jeffersongoncalves/clickup-rust/releases/download/0.1.6/clickup-rust-0.1.6-aarch64-pc-windows-msvc.zip",
+      "hash": "a99db3bd3f9f2953c9c9d0c415facc2307daabfb64ad8d75a6c8a8b6dbdf9fda"
     }
   },
   "bin": "clickup.exe",
