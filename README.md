@@ -93,10 +93,13 @@ Priorities: `urgent`, `high`, `normal`, `low` (or `1`-`4`). Dates: `YYYY-MM-DD`.
 ```console
 clickup comments DEV-7               # each one with its #id
 clickup comment DEV-7 "Deployed to staging" --notify
+clickup comment DEV-7 "@[Ana Silva] can you review? cc @bob@example.com"
 clickup comment:edit <comment-id> "Deployed to production"
 ```
 
-Comments are **plain text**: they go in ClickUp's `comment_text` field, which does not render markdown, so `**bold**` or `# Title` shows up with the symbols. For formatted text, use the task description or a Doc. `comment:edit` replaces the whole text.
+Mention workspace members with `@username`, `@email` or, for names with spaces, `@[Full Name]`. The full username or email must match (case is ignored). A name that matches nobody stays as text, with a warning; one that matches several members is an error, so use the email. ClickUp may not notify you when you mention yourself, and team (group) mentions are not supported.
+
+Apart from mentions, comments are **plain text**: ClickUp does not render markdown in them, so `**bold**` or `# Title` shows up with the symbols. For formatted text, use the task description or a Doc. `comment:edit` replaces the whole text.
 
 ### Docs
 

@@ -307,6 +307,66 @@ fn edits_a_comment() {
 }
 
 #[test]
+fn mentions_members_in_comments() {
+    let mut server = Server::new();
+    server
+        .mock("GET", "/v2/team")
+        .with_body(
+            json!({"teams": [
+                {"id": "900", "members": [
+                    {"user": {"id": 7, "username": "Ana Silva", "email": "ana@example.com"}}
+                ]},
+                {"id": "901", "members": [
+                    {"user": {"id": 8, "username": "bob", "email": "bob@example.com"}}
+                ]}
+            ]})
+            .to_string(),
+        )
+        .create();
+    let create = server
+        .mock("POST", "/v2/task/86abc/comment")
+        .match_body(Matcher::Json(json!({
+            "comment": [
+                {"text": "Review, "},
+                {"type": "tag", "user": {"id": 7}},
+                {"text": " and @bob"}
+            ],
+            "notify_all": false
+        })))
+        .with_body("{}")
+        .create();
+    // bob is only in another workspace.
+    let (code, out) = clickup(
+        &server,
+        &["comment", "86abc", "Review, @[Ana Silva] and @bob"],
+    );
+    create.assert();
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("No member matches \"@bob\""), "{out}");
+
+    let edit = server
+        .mock("PUT", "/v2/comment/458")
+        .match_body(Matcher::Json(
+            json!({"comment": [{"type": "tag", "user": {"id": 7}}, {"text": " done"}]}),
+        ))
+        .with_body("{}")
+        .create();
+    let (code, out) = clickup(&server, &["comment:edit", "458", "@ana@example.com done"]);
+    edit.assert();
+    assert_eq!(code, 0, "{out}");
+
+    let plain = server
+        .mock("PUT", "/v2/comment/459")
+        .match_body(Matcher::Json(json!({"comment_text": "Hi @bob"})))
+        .with_body("{}")
+        .create();
+    let (code, out) = clickup(&server, &["comment:edit", "459", "Hi @bob", "--json"]);
+    plain.assert();
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(out.trim(), "{}");
+}
+
+#[test]
 fn writes_docs_and_pages() {
     let mut server = Server::new();
     let doc = server
